@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>平衡小车蓝牙遥控</title>
+<style>
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; text-align: center; background: #f0f2f5; margin: 0; padding: 12px; touch-action: manipulation; }
+  h2 { color: #333; margin: 8px 0 14px; }
+  .card { background: #fff; max-width: 420px; margin: 0 auto 14px; padding: 16px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.05); }
+  .card-title { font-size: 15px; color: #666; margin: 0 0 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; text-align: left; }
+  .status-box { display: flex; align-items: center; justify-content: space-between; background: #f8f9fa; padding: 10px 12px; border-radius: 8px; }
+  .status-text { font-weight: bold; color: #333; display: flex; align-items: center; font-size: 14px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #d9534f; display: inline-block; margin-right: 8px; }
+  .dot.on { background: #5cb85c; box-shadow: 0 0 8px rgba(92,184,92,.6); }
+  .dev { font-size: 12px; color: #888; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-group { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { flex: 1; padding: 12px 0; font-size: 15px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; }
+  .btn-primary { background: #0275d8; color: #fff; }
+  .btn-primary:active { background: #025aa5; }
+  .btn-danger { background: #f8f9fa; color: #d9534f; border: 1px solid #d9534f; }
+  .btn-danger:active { background: #d9534f; color: #fff; }
+  .btn:disabled { background: #e9ecef; color: #adb5bd; border: none; cursor: not-allowed; }
+  .warn { display: none; background: #fff3cd; color: #856404; font-size: 12px; border-radius: 8px; padding: 8px 10px; margin-top: 10px; text-align: left; line-height: 1.5; }
+  .slider-header { display: flex; justify-content: space-between; font-weight: bold; color: #444; font-size: 14px; margin-bottom: 6px; }
+  input[type=range] { width: 100%; }
+  .readout { display: flex; justify-content: space-around; background: #f8f9fa; border-radius: 8px; padding: 8px 0; margin: 12px 0; font-family: Consolas, monospace; font-size: 16px; color: #0275d8; }
+  .joy-row { display: flex; justify-content: center; gap: 12px; margin: 6px 0; }
+  .joy-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .joy-label { font-size: 13px; color: #555; font-weight: bold; }
+  .joy { position: relative; width: min(160px, 38vw); height: min(160px, 38vw); background: #e9ecef; border-radius: 50%; box-shadow: inset 0 2px 6px rgba(0,0,0,.12); touch-action: none; }
+  .joy::before { content: ''; position: absolute; background: #d3d8dd; pointer-events: none; }
+  .joy.v::before { left: 50%; top: 10%; bottom: 10%; width: 2px; margin-left: -1px; }
+  .joy.t::before { top: 50%; left: 10%; right: 10%; height: 2px; margin-top: -1px; }
+  .stick { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: #0275d8; box-shadow: 0 3px 8px rgba(2,117,216,.4); pointer-events: none; }
+  .hint { color: #888; font-size: 12px; margin-top: 6px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .btn-dir { padding: 14px 0; font-size: 16px; background: #e9ecef; border: none; border-radius: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .btn-dir:active { background: #ced4da; }
+  .empty { visibility: hidden; }
+  .btn-stop { background: #d9534f; color: #fff; font-weight: bold; }
+  .btn-stop:active { background: #c9302c; }
+  #estop { width: 100%; margin-top: 12px; padding: 16px 0; font-size: 18px; font-weight: bold; background: #d9534f; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
+  #estop:active { background: #a02622; }
+  #log { font-family: Consolas, monospace; font-size: 11px; color: #999; margin-top: 10px; min-height: 14px; word-break: break-all; }
+</style>
+</head>
+<body>
+<h2>平衡小车蓝牙遥控</h2>
+
+<div class="card">
+  <h3 class="card-title">蓝牙连接（BLE 透传）</h3>
+  <div class="status-box">
+    <div class="status-text"><span class="dot" id="dot"></span><span id="stText">未连接</span></div>
+    <div class="dev" id="devName">-- 等待连接 --</div>
+  </div>
+  <div class="btn-group">
+    <button class="btn btn-primary" id="connectBtn">搜索 / 连接</button>
+    <button class="btn btn-danger" id="disconnectBtn" disabled>断开</button>
+  </div>
+  <input id="nameFilter" value="HC-04BLE" placeholder="设备名（可选）：认出模块后填入，只搜它一个"
+         style="width:100%;box-sizing:border-box;margin-top:10px;padding:9px 10px;font-size:13px;border:1px solid #ddd;border-radius:8px;">
+  <div class="warn" id="warn"></div>
+</div>
+
+<div class="card">
+  <h3 class="card-title">运动控制（协议 V:%d,T:%d）</h3>
+  <div class="slider-header"><span>速度 / 转向上限</span><span style="color:#0275d8;"><span id="limVal">60</span> / 100</span></div>
+  <input type="range" id="lim" min="0" max="100" value="60">
+  <div class="readout"><span>V <b id="vVal">+000</b></span><span>T <b id="tVal">+000</b></span></div>
+  <div class="joy-row">
+    <div class="joy-col">
+      <div class="joy-label">前进 / 后退</div>
+      <div class="joy v" id="joyV"><div class="stick" id="stickV"></div></div>
+    </div>
+    <div class="joy-col">
+      <div class="joy-label">左转 / 右转</div>
+      <div class="joy t" id="joyT"><div class="stick" id="stickT"></div></div>
+    </div>
+  </div>
+  <div class="hint">左杆上下=前进后退，右杆左右=转向；各杆松手各自归零，互不影响</div>
+  <div class="dpad">
+    <div class="empty"></div>
+    <button class="btn-dir" data-v="1" data-t="0">前进</button>
+    <div class="empty"></div>
+    <button class="btn-dir" data-v="0" data-t="-1">左转</button>
+    <button class="btn-dir btn-stop" id="stopBtn">停止</button>
+    <button class="btn-dir" data-v="0" data-t="1">右转</button>
+    <div class="empty"></div>
+    <button class="btn-dir" data-v="-1" data-t="0">后退</button>
+    <div class="empty"></div>
+  </div>
+  <button id="estop">急 停（S）</button>
+  <div id="log"></div>
+</div>
+
+<script>
+'use strict';
+/* 常见 BLE 透传服务：HM-10/AT-09/HC-04/BT04-A = FFE0；JDY = FFF0/AE00；Nordic UART */
+const UART_SERVICES = [
+  0xFFE0, 0xFF10, 0xFFF0, 0xAE00,
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e'
+];
+const $ = id => document.getElementById(id);
+const dot = $('dot'), stText = $('stText'), devName = $('devName'), warn = $('warn'), log = $('log');
+const connectBtn = $('connectBtn'), disconnectBtn = $('disconnectBtn');
+const lim = $('lim'), limVal = $('limVal'), vVal = $('vVal'), tVal = $('tVal');
+const joyV = $('joyV'), stickV = $('stickV'), joyT = $('joyT'), stickT = $('stickT');
+
+let device = null, ch = null, timer = null;
+let tv = 0, tt = 0;          /* 当前目标 -100..100 */
+let limit = 60;
+
+function fmt(n){ return (n >= 0 ? '+' : '-') + String(Math.abs(n)).padStart(3, '0'); }
+function showTarget(){ vVal.textContent = fmt(tv); tVal.textContent = fmt(tt); }
+function setTarget(v, t){
+  tv = Math.max(-100, Math.min(100, Math.round(v)));
+  tt = Math.max(-100, Math.min(100, Math.round(t)));
+  showTarget();
+}
+function say(s){ log.textContent = s; }
+
+function updateUI(on, name){
+  dot.classList.toggle('on', on);
+  stText.textContent = on ? '已连接' : '未连接';
+  devName.textContent = on ? (name || '未知设备') : '-- 等待连接 --';
+  connectBtn.disabled = on;
+  disconnectBtn.disabled = !on;
+  if (!on){ ch = null; if (timer){ clearInterval(timer); timer = null; } setTarget(0, 0); }
+}
+
+async function write(str){
+  if (!ch) return false;
+  const data = new TextEncoder().encode(str);
+  try {
+    if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(data);
+    else await ch.writeValue(data);
+    return true;
+  } catch (e){ say('写入失败: ' + e.message); return false; }
+}
+function sendNow(){ if (ch) write('V:' + tv + ',T:' + tt + '\n'); }
+
+/* 连接后自动寻找"可写"特征值：FFE1 / FFE2 / Nordic RX 都兼容 */
+async function findWritable(server){
+  for (const uuid of UART_SERVICES){
+    let svc;
+    try { svc = await server.getPrimaryService(uuid); } catch (e){ continue; }
+    const chars = await svc.getCharacteristics();
+    for (const c of chars){
+      if (c.properties.write || c.properties.writeWithoutResponse) return c;
+    }
+  }
+  /* 兜底：遍历所有已授权服务找可写特征值 */
+  try {
+    for (const svc of await server.getPrimaryServices()){
+      for (const c of await svc.getCharacteristics()){
+        if (c.properties.write || c.properties.writeWithoutResponse) return c;
+      }
+    }
+  } catch (e){}
+  return null;
+}
+
+connectBtn.addEventListener('click', async () => {
+  if (!navigator.bluetooth){
+    warn.style.display = 'block';
+    warn.textContent = '此浏览器不支持 Web Bluetooth。请用 Android/电脑 的 Chrome 或 Edge；iPhone 需用 Bluefy 等 WebBLE 浏览器。且页面必须通过 https 或 localhost 打开（http://局域网IP 不行）。';
+    return;
+  }
+  try {
+    stText.textContent = '选择设备…';
+    const nf = $('nameFilter').value.trim();
+    /* 填了名字就只搜它；没填则列出全部 BLE 设备供挑选 */
+    const req = nf
+      ? { filters: [{ name: nf }], optionalServices: UART_SERVICES }
+      : { acceptAllDevices: true, optionalServices: UART_SERVICES };
+    device = await navigator.bluetooth.requestDevice(req);
+    stText.textContent = '连接中…';
+    device.addEventListener('gattserverdisconnected', () => { updateUI(false); say('设备已断开'); });
+    const server = await device.gatt.connect();
+    ch = await findWritable(server);
+    if (!ch){
+      updateUI(false);
+      warn.style.display = 'block';
+      warn.textContent = '已连上但找不到可写特征值：该模块可能不是 BLE 透传（经典 SPP 模块网页无法直连），或服务 UUID 不在常见列表。请把模块型号/服务列表发我。';
+      try { device.gatt.disconnect(); } catch (e){}
+      return;
+    }
+    warn.style.display = 'none';
+    updateUI(true, device.name);
+    say('特征值 ' + ch.uuid.slice(0, 8) + '… 20Hz 发送中');
+    setTarget(0, 0);
+    sendNow();
+    timer = setInterval(sendNow, 50);   /* 20Hz 心跳，兼作通信保活 */
+  } catch (e){
+    updateUI(false);
+    stText.textContent = '连接取消或失败';
+    say(e.message);
+  }
+});
+
+disconnectBtn.addEventListener('click', async () => {
+  setTarget(0, 0);
+  await write('S\n');
+  setTimeout(() => { try { device.gatt.disconnect(); } catch (e){} }, 80);
+});
+
+lim.addEventListener('input', () => { limit = +lim.value; limVal.textContent = limit; stickRefresh.forEach(f => f()); });
+
+/* ---- 双摇杆：左杆只取纵向(V)，右杆只取横向(T)；各自回中只清自己那一路 ---- */
+const stickRefresh = [];
+function makeStick(zone, knob, axis, apply){
+  let pid = null, lastN = 0;
+  function move(e){
+    const r = zone.getBoundingClientRect();
+    const m = r.width / 2 - 28;
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy);
+    if (d > m){ dx *= m / d; dy *= m / d; }
+    if (axis === 'v') dx = 0; else dy = 0;   /* 锁轴：杆只沿自己的方向动 */
+    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    let n = (axis === 'v' ? -dy : dx) / m;   /* 上=前进=V+；右=右转=T+ */
+    if (Math.abs(n) < 0.12) n = 0;           /* 死区 */
+    lastN = n;
+    apply(n * limit);
+    sendNow();
+  }
+  function end(e){
+    if (pid === null || (e && e.pointerId !== pid)) return;
+    pid = null; lastN = 0;
+    knob.style.transform = '';
+    apply(0);
+    sendNow();
+  }
+  zone.addEventListener('pointerdown', e => { pid = e.pointerId; zone.setPointerCapture(pid); move(e); e.preventDefault(); });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
+  zone.addEventListener('pointerup', end);
+  zone.addEventListener('pointercancel', end);
+  stickRefresh.push(() => apply(lastN * limit));
+}
+makeStick(joyV, stickV, 'v', v => setTarget(v, tt));
+makeStick(joyT, stickT, 't', t => setTarget(tv, t));
+
+/* ---- 方向按键：按住=该轴满量程，松开=只清该轴 ---- */
+document.querySelectorAll('.btn-dir[data-v]').forEach(b => {
+  const v = +b.dataset.v, t = +b.dataset.t;
+  const isV = v !== 0;
+  const down = e => { e.preventDefault(); if (isV) setTarget(v * limit, tt); else setTarget(tv, t * limit); sendNow(); };
+  const up = () => { if (isV) setTarget(0, tt); else setTarget(tv, 0); sendNow(); };
+  b.addEventListener('pointerdown', down);
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointerleave', up);
+  b.addEventListener('pointercancel', up);
+});
+$('stopBtn').addEventListener('click', () => { setTarget(0, 0); sendNow(); });
+$('estop').addEventListener('click', async () => { setTarget(0, 0); await write('S\n'); say('已发送急停 S'); });
+
+/* 页面切后台/失焦 = 立即停车，防失控 */
+document.addEventListener('visibilitychange', () => { if (document.hidden){ setTarget(0, 0); write('S\n'); } });
+window.addEventListener('blur', () => { setTarget(0, 0); sendNow(); });
+
+if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' && location.protocol !== 'file:'){
+  warn.style.display = 'block';
+  warn.textContent = '当前不是安全上下文（' + location.protocol + '//' + location.host + '），Web Bluetooth 会被浏览器禁用。请改用 https 托管或 localhost 打开。';
+}
+showTarget();
+</script>
+</body>
+</html>
