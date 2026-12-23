@@ -1,270 +1,202 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>平衡小车蓝牙遥控</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三环调试 · U4</title>
 <style>
-  body { font-family: 'Segoe UI', Tahoma, sans-serif; text-align: center; background: #f0f2f5; margin: 0; padding: 12px; touch-action: manipulation; }
-  h2 { color: #333; margin: 8px 0 14px; }
-  .card { background: #fff; max-width: 420px; margin: 0 auto 14px; padding: 16px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.05); }
-  .card-title { font-size: 15px; color: #666; margin: 0 0 12px; border-bottom: 1px solid #eee; padding-bottom: 8px; text-align: left; }
-  .status-box { display: flex; align-items: center; justify-content: space-between; background: #f8f9fa; padding: 10px 12px; border-radius: 8px; }
-  .status-text { font-weight: bold; color: #333; display: flex; align-items: center; font-size: 14px; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: #d9534f; display: inline-block; margin-right: 8px; }
-  .dot.on { background: #5cb85c; box-shadow: 0 0 8px rgba(92,184,92,.6); }
-  .dev { font-size: 12px; color: #888; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .btn-group { display: flex; gap: 10px; margin-top: 12px; }
-  .btn { flex: 1; padding: 12px 0; font-size: 15px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; }
-  .btn-primary { background: #0275d8; color: #fff; }
-  .btn-primary:active { background: #025aa5; }
-  .btn-danger { background: #f8f9fa; color: #d9534f; border: 1px solid #d9534f; }
-  .btn-danger:active { background: #d9534f; color: #fff; }
-  .btn:disabled { background: #e9ecef; color: #adb5bd; border: none; cursor: not-allowed; }
-  .warn { display: none; background: #fff3cd; color: #856404; font-size: 12px; border-radius: 8px; padding: 8px 10px; margin-top: 10px; text-align: left; line-height: 1.5; }
-  .slider-header { display: flex; justify-content: space-between; font-weight: bold; color: #444; font-size: 14px; margin-bottom: 6px; }
-  input[type=range] { width: 100%; }
-  .readout { display: flex; justify-content: space-around; background: #f8f9fa; border-radius: 8px; padding: 8px 0; margin: 12px 0; font-family: Consolas, monospace; font-size: 16px; color: #0275d8; }
-  .joy-row { display: flex; justify-content: center; gap: 12px; margin: 6px 0; }
-  .joy-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .joy-label { font-size: 13px; color: #555; font-weight: bold; }
-  .joy { position: relative; width: min(160px, 38vw); height: min(160px, 38vw); background: #e9ecef; border-radius: 50%; box-shadow: inset 0 2px 6px rgba(0,0,0,.12); touch-action: none; }
-  .joy::before { content: ''; position: absolute; background: #d3d8dd; pointer-events: none; }
-  .joy.v::before { left: 50%; top: 10%; bottom: 10%; width: 2px; margin-left: -1px; }
-  .joy.t::before { top: 50%; left: 10%; right: 10%; height: 2px; margin-top: -1px; }
-  .stick { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: #0275d8; box-shadow: 0 3px 8px rgba(2,117,216,.4); pointer-events: none; }
-  .hint { color: #888; font-size: 12px; margin-top: 6px; }
-  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
-  .btn-dir { padding: 14px 0; font-size: 16px; background: #e9ecef; border: none; border-radius: 8px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
-  .btn-dir:active { background: #ced4da; }
-  .empty { visibility: hidden; }
-  .btn-stop { background: #d9534f; color: #fff; font-weight: bold; }
-  .btn-stop:active { background: #c9302c; }
-  #estop { width: 100%; margin-top: 12px; padding: 16px 0; font-size: 18px; font-weight: bold; background: #d9534f; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
-  #estop:active { background: #a02622; }
-  #log { font-family: Consolas, monospace; font-size: 11px; color: #999; margin-top: 10px; min-height: 14px; word-break: break-all; }
-</style>
-</head>
-<body>
-<h2>平衡小车蓝牙遥控</h2>
-
-<div class="card">
-  <h3 class="card-title">蓝牙连接（BLE 透传）</h3>
-  <div class="status-box">
-    <div class="status-text"><span class="dot" id="dot"></span><span id="stText">未连接</span></div>
-    <div class="dev" id="devName">-- 等待连接 --</div>
-  </div>
-  <div class="btn-group">
-    <button class="btn btn-primary" id="connectBtn">搜索 / 连接</button>
-    <button class="btn btn-danger" id="disconnectBtn" disabled>断开</button>
-  </div>
-  <input id="nameFilter" value="HC-04BLE" placeholder="设备名（可选）：认出模块后填入，只搜它一个"
-         style="width:100%;box-sizing:border-box;margin-top:10px;padding:9px 10px;font-size:13px;border:1px solid #ddd;border-radius:8px;">
-  <div class="warn" id="warn"></div>
-</div>
-
-<div class="card">
-  <h3 class="card-title">运动控制（协议 V:%d,T:%d）</h3>
-  <div class="slider-header"><span>速度 / 转向上限</span><span style="color:#0275d8;"><span id="limVal">60</span> / 100</span></div>
-  <input type="range" id="lim" min="0" max="100" value="60">
-  <div class="readout"><span>V <b id="vVal">+000</b></span><span>T <b id="tVal">+000</b></span></div>
-  <div class="joy-row">
-    <div class="joy-col">
-      <div class="joy-label">前进 / 后退</div>
-      <div class="joy v" id="joyV"><div class="stick" id="stickV"></div></div>
-    </div>
-    <div class="joy-col">
-      <div class="joy-label">左转 / 右转</div>
-      <div class="joy t" id="joyT"><div class="stick" id="stickT"></div></div>
-    </div>
-  </div>
-  <div class="hint">左杆上下=前进后退，右杆左右=转向；各杆松手各自归零，互不影响</div>
-  <div class="dpad">
-    <div class="empty"></div>
-    <button class="btn-dir" data-v="1" data-t="0">前进</button>
-    <div class="empty"></div>
-    <button class="btn-dir" data-v="0" data-t="-1">左转</button>
-    <button class="btn-dir btn-stop" id="stopBtn">停止</button>
-    <button class="btn-dir" data-v="0" data-t="1">右转</button>
-    <div class="empty"></div>
-    <button class="btn-dir" data-v="-1" data-t="0">后退</button>
-    <div class="empty"></div>
-  </div>
-  <button id="estop">急 停（S）</button>
-  <div id="log"></div>
-</div>
-
+*{box-sizing:border-box}body{margin:0;background:#eef3fa;color:#132f4a;font:15px system-ui}main{margin:auto;max-width:540px;padding:18px}header,section{background:white;border-radius:18px;padding:20px;margin-bottom:14px}header{background:#104883;color:white}h1{font-size:24px;margin:8px 0 22px}small{letter-spacing:1px}button,input{font:inherit}button{border:0;padding:11px 15px;border-radius:10px;background:#e3efff;color:#105399;font-weight:600}button:disabled{opacity:.48}#stop{background:#b12c39;color:white}nav,label,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}article{padding:18px 0;border-bottom:1px solid #e4ebf3}input[type=number]{width:112px;color:#135ba6;text-align:right;padding:7px;border:1px solid #bccfe5;border-radius:8px}input[type=range]{width:100%;height:32px;accent-color:#1268ce}p,footer{font-size:13px;color:#526980;line-height:1.7}code{display:block;padding:12px;background:#ebf4ff;color:#16457d;border-radius:8px}#state{font-size:14px;overflow-wrap:anywhere}#read{color:#027663}
+canvas{width:100%;height:188px;display:block;margin:10px 0}#scope{padding:15px}#scope button,select{font-size:13px;padding:7px;border:0;border-radius:7px;color:#155595;background:#edf5ff}#stats{font:13px system-ui;font-variant-numeric:tabular-nums}#signal{font-size:12px;color:#546c85}header{padding:14px}h1{margin:3px 0 10px}article{padding:10px 0}main{padding:10px}.pad{width:46%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#e0eeff,#f7fbff);border:1px solid #b8d4f3;position:relative;touch-action:none;user-select:none;display:grid;place-items:center;color:#36638a;font-size:12px}.pad i{position:absolute;left:35%;top:35%;width:30%;height:30%;background:#1268ce;border-radius:50%;box-shadow:0 4px 10px #1268ce40}.pad span{position:absolute}.group{margin:16px 0 6px;color:#104883}#scope nav{flex-wrap:wrap}#read{white-space:pre-line}#sticks{margin:18px 0}#panel select{border:0;border-radius:8px;background:#edf5ff;color:#104883;padding:9px;font:inherit}#panel b{font-size:14px}summary{font-weight:bold;cursor:pointer}details{margin-top:14px}#brk{background:#b12c39;color:white}#panel p{margin-bottom:0}#panel footer{flex-wrap:wrap;gap:8px}#panel input{width:90px}#stop{font-size:13px}button{cursor:pointer}button:disabled{cursor:default}#mode{max-width:55%}#scope nav{font-variant-numeric:tabular-nums}#scope #stats{font-size:12px}#last{overflow-wrap:anywhere}#status{font-weight:600;color:#1268ce}.pad{min-width:0}</style><main><header><small>U4　/　BLE 串口</small><h1>三环 PID</h1><nav><span id="state">未连接</span><button id="connect">连接蓝牙</button></nav></header><section id="panel"><nav><b>调试模式</b><select id="mode" disabled><option value="0">01　直立</option><option value="1">02　直立 + 速度</option><option value="2">03　完整三环</option></select></nav>
+<p id="status">等待 U4 固件回读</p><p>待机时切换模式。扶稳车身后按 SW2 启动或停机。上电默认只开直立环。</p>
+<details><summary>编码器 · 每圈计数</summary><p>待机长按 SW2，看到 10X 提示后松开。手动同向转动两轮各 10 圈，短按保存，长按取消。也可在此手动输入。仅本次上电有效。</p>
+<footer><label>E1 <input type="number" id="e1" min="20" max="10000" step=".1"></label><label>E2 <input type="number" id="e2" min="20" max="10000" step=".1"></label><button id="apply">写入</button></footer></details>
+<details><summary>PID 预设</summary><p>仅待机可用，只替换九个增益。教程值为直立 3 / 0.1 / 3，速度 2 / 0.05 / 0，转向 4 / 3 / 0。切换后请核对板端回读。</p><nav><button id="bench">初调增益</button><button id="tut">教程增益</button></nav></details></section><section id="scope"><nav><select id="loop"><option value="0">倾角 °</option><option value="1">均速</option><option value="2">轮速差</option><option value="3">左右 PWM</option><option value="4">姿态估计</option></select><select id="span" aria-label="时间窗"><option value="5">5 秒</option><option selected value="10">10 秒</option><option value="30">30 秒</option></select><button id="pause">暂停</button><button id="clear">清空</button></nav>
+  <canvas id="chart" aria-label="红线目标角度，绿线实际倾角"></canvas>
+  <nav id="stats"><b style="color:#cc3548" id="ref">目标 —</b><b style="color:#008662" id="actual">实际 —</b><span id="err">误差 —</span></nav>
+  <footer style="margin-top:12px"><span id="signal">等待控制数据</span><select id="scale" aria-label="纵轴"><option value="0">自动量程</option><option value="2">±2°</option><option value="5">±5°</option><option value="15">±15°</option><option value="45">±45°</option></select></footer></section>
+<section><nav><b>实时滑杆</b><button id="query">读取参数</button></nav><p id="read">尚未收到固件回读</p><div id="rows"></div><p>最近发送</p><code id="last">—</code></section>
+<section><nav><b>双摇杆</b><button id="zero">回中</button><button id="brk">停止平衡</button></nav><p id="linkstat">等待板端通信统计 · 兼容旧版</p><nav id="sticks">
+<div class="pad" id="v"><span style="top:6%">前进</span><span style="bottom:6%">后退</span><i></i></div>
+<div class="pad" id="h"><span style="left:7%">左</span><span style="right:7%">右</span><i></i></div></nav>
+<nav><b id="vl">速度 0%</b><b id="hl">转向 0%</b></nav><p>松手回中，保持平衡。停止平衡会切断电机，请先扶稳车身。</p></section>
+<section><nav><button id="reset">恢复初调增益</button><button id="stop">停止平衡</button></nav><p>滑动即发送。启动请用车身按键。停止平衡会断开电机输出，请先扶稳车身。断开蓝牙不会停止平衡。须收到 U4 回读后才能调参。</p></section></main>
 <script>
-'use strict';
-/* 常见 BLE 透传服务：HM-10/AT-09/HC-04/BT04-A = FFE0；JDY = FFF0/AE00；Nordic UART */
-const UART_SERVICES = [
-  0xFFE0, 0xFF10, 0xFFF0, 0xAE00,
-  '6e400001-b5a3-f393-e0a9-e50e24dcca9e'
-];
-const $ = id => document.getElementById(id);
-const dot = $('dot'), stText = $('stText'), devName = $('devName'), warn = $('warn'), log = $('log');
-const connectBtn = $('connectBtn'), disconnectBtn = $('disconnectBtn');
-const lim = $('lim'), limVal = $('limVal'), vVal = $('vVal'), tVal = $('tVal');
-const joyV = $('joyV'), stickV = $('stickV'), joyT = $('joyT'), stickT = $('stickT');
-
-let device = null, ch = null, timer = null;
-let tv = 0, tt = 0;          /* 当前目标 -100..100 */
-let limit = 60;
-
-function fmt(n){ return (n >= 0 ? '+' : '-') + String(Math.abs(n)).padStart(3, '0'); }
-function showTarget(){ vVal.textContent = fmt(tv); tVal.textContent = fmt(tt); }
-function setTarget(v, t){
-  tv = Math.max(-100, Math.min(100, Math.round(v)));
-  tt = Math.max(-100, Math.min(100, Math.round(t)));
-  showTarget();
+const $=id=>document.getElementById(id), keys=['Angle','Speed','Turn'].flatMap(x=>['Kp','Ki','Kd'].map(y=>x+y)).concat(['BalanceTrim','SpeedMax','TurnMax','AngleLimit','TurnLimit']),
+init=[5.9,0,13,1.3,0,0,3.2,0,0,0,2,2,5,16],digits=[2,3,2,2,3,2,2,3,2,2,2,2,1,1],queue=new Map();
+let verified=false,run=-1,activeMode=0,capture=0;
+const titles=['直立','速度','转向','修正','上限'];
+function lock(){
+ const idle=verified&&run===0;
+ for(const id of ['mode','e1','e2','apply','bench','tut','reset'])$(id).disabled=!idle;
+ for(const id of ['v','h'])$(id).style.opacity=verified&&run===1&&activeMode>=(id==='v'?1:2)?1:.4;
 }
-function say(s){ log.textContent = s; }
-
-function updateUI(on, name){
-  dot.classList.toggle('on', on);
-  stText.textContent = on ? '已连接' : '未连接';
-  devName.textContent = on ? (name || '未知设备') : '-- 等待连接 --';
-  connectBtn.disabled = on;
-  disconnectBtn.disabled = !on;
-  if (!on){ ch = null; if (timer){ clearInterval(timer); timer = null; } setTarget(0, 0); }
-}
-
-async function write(str){
-  if (!ch) return false;
-  const data = new TextEncoder().encode(str);
-  try {
-    if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(data);
-    else await ch.writeValue(data);
-    return true;
-  } catch (e){ say('写入失败: ' + e.message); return false; }
-}
-function sendNow(){ if (ch) write('V:' + tv + ',T:' + tt + '\n'); }
-
-/* 连接后自动寻找"可写"特征值：FFE1 / FFE2 / Nordic RX 都兼容 */
-async function findWritable(server){
-  for (const uuid of UART_SERVICES){
-    let svc;
-    try { svc = await server.getPrimaryService(uuid); } catch (e){ continue; }
-    const chars = await svc.getCharacteristics();
-    for (const c of chars){
-      if (c.properties.write || c.properties.writeWithoutResponse) return c;
-    }
-  }
-  /* 兜底：遍历所有已授权服务找可写特征值 */
-  try {
-    for (const svc of await server.getPrimaryServices()){
-      for (const c of await svc.getCharacteristics()){
-        if (c.properties.write || c.properties.writeWithoutResponse) return c;
-      }
-    }
-  } catch (e){}
-  return null;
-}
-
-connectBtn.addEventListener('click', async () => {
-  if (!navigator.bluetooth){
-    warn.style.display = 'block';
-    warn.textContent = '此浏览器不支持 Web Bluetooth。请用 Android/电脑 的 Chrome 或 Edge；iPhone 需用 Bluefy 等 WebBLE 浏览器。且页面必须通过 https 或 localhost 打开（http://局域网IP 不行）。';
-    return;
-  }
-  try {
-    stText.textContent = '选择设备…';
-    const nf = $('nameFilter').value.trim();
-    /* 填了名字就只搜它；没填则列出全部 BLE 设备供挑选 */
-    const req = nf
-      ? { filters: [{ name: nf }], optionalServices: UART_SERVICES }
-      : { acceptAllDevices: true, optionalServices: UART_SERVICES };
-    device = await navigator.bluetooth.requestDevice(req);
-    stText.textContent = '连接中…';
-    device.addEventListener('gattserverdisconnected', () => { updateUI(false); say('设备已断开'); });
-    const server = await device.gatt.connect();
-    ch = await findWritable(server);
-    if (!ch){
-      updateUI(false);
-      warn.style.display = 'block';
-      warn.textContent = '已连上但找不到可写特征值：该模块可能不是 BLE 透传（经典 SPP 模块网页无法直连），或服务 UUID 不在常见列表。请把模块型号/服务列表发我。';
-      try { device.gatt.disconnect(); } catch (e){}
-      return;
-    }
-    warn.style.display = 'none';
-    updateUI(true, device.name);
-    say('特征值 ' + ch.uuid.slice(0, 8) + '… 20Hz 发送中');
-    setTarget(0, 0);
-    sendNow();
-    timer = setInterval(sendNow, 50);   /* 20Hz 心跳，兼作通信保活 */
-  } catch (e){
-    updateUI(false);
-    stText.textContent = '连接取消或失败';
-    say(e.message);
-  }
+let device,ch,busy=false,buffer='';
+const say=s=>$('state').textContent=s;
+function controls(on){document.querySelectorAll('input,section:not(#scope) button').forEach(e=>e.disabled=!on)}
+function set(i,x){$('n'+i).value=x.toFixed(digits[i]);$('r'+i).value=x}
+function change(i,x){set(i,x);queue.set(i,'[slider,'+keys[i]+','+$('n'+i).value+']')}
+keys.forEach((k,i)=>{
+ const a=document.createElement('article'),max=[10,.5,20,6,.5,5,10,5,5,5,4,4,20,50][i],min=i===9?-5:0,step=[.01,.001,.01,.01,.001,.01,.01,.01,.01,.01,.05,.05,.5,.5][i];
+ if(i%3===0 && i<=9){const b=document.createElement('h4');b.className='group';b.textContent=['直立环','速度环','转向环','平衡与运动范围'][i/3];$('rows').append(b)}
+ a.innerHTML='<label><b>'+k+' · '+(i<9?['比例','积分','微分'][i%3]:['平衡角 °','均速 r/s','轮速差 r/s','倾角修正 °','差速 %'][i-9])+'</b><input type=number id=n'+i+'></label><input type=range id=r'+i+'><footer><span>'+min+'</span><span>'+max+'</span></footer>';
+ $('rows').append(a);
+ for(const e of a.querySelectorAll('input')){e.min=min;e.max=max;e.step=step}
+ set(i,init[i]);$('r'+i).oninput=e=>change(i,+e.target.value);
+ $('n'+i).onchange=e=>{if(e.target.value && e.target.validity.valid)change(i,+e.target.value);else set(i,+$('r'+i).value)};
 });
+controls(false);lock();
 
-disconnectBtn.addEventListener('click', async () => {
-  setTarget(0, 0);
-  await write('S\n');
-  setTimeout(() => { try { device.gatt.disconnect(); } catch (e){} }, 80);
-});
-
-lim.addEventListener('input', () => { limit = +lim.value; limVal.textContent = limit; stickRefresh.forEach(f => f()); });
-
-/* ---- 双摇杆：左杆只取纵向(V)，右杆只取横向(T)；各自回中只清自己那一路 ---- */
-const stickRefresh = [];
-function makeStick(zone, knob, axis, apply){
-  let pid = null, lastN = 0;
-  function move(e){
-    const r = zone.getBoundingClientRect();
-    const m = r.width / 2 - 28;
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const d = Math.hypot(dx, dy);
-    if (d > m){ dx *= m / d; dy *= m / d; }
-    if (axis === 'v') dx = 0; else dy = 0;   /* 锁轴：杆只沿自己的方向动 */
-    knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-    let n = (axis === 'v' ? -dy : dx) / m;   /* 上=前进=V+；右=右转=T+ */
-    if (Math.abs(n) < 0.12) n = 0;           /* 死区 */
-    lastN = n;
-    apply(n * limit);
-    sendNow();
-  }
-  function end(e){
-    if (pid === null || (e && e.pointerId !== pid)) return;
-    pid = null; lastN = 0;
-    knob.style.transform = '';
-    apply(0);
-    sendNow();
-  }
-  zone.addEventListener('pointerdown', e => { pid = e.pointerId; zone.setPointerCapture(pid); move(e); e.preventDefault(); });
-  zone.addEventListener('pointermove', e => { if (e.pointerId === pid) move(e); });
-  zone.addEventListener('pointerup', end);
-  zone.addEventListener('pointercancel', end);
-  stickRefresh.push(() => apply(lastN * limit));
+let data=[],frozen=null,sub=false;
+function clearGraph(){
+ data=[]; frozen=null;$('pause').textContent='暂停';
+ $('ref').textContent='目标 —';$('actual').textContent='实际 —';$('err').textContent='误差 —';
 }
-makeStick(joyV, stickV, 'v', v => setTarget(v, tt));
-makeStick(joyT, stickT, 't', t => setTarget(tv, t));
-
-/* ---- 方向按键：按住=该轴满量程，松开=只清该轴 ---- */
-document.querySelectorAll('.btn-dir[data-v]').forEach(b => {
-  const v = +b.dataset.v, t = +b.dataset.t;
-  const isV = v !== 0;
-  const down = e => { e.preventDefault(); if (isV) setTarget(v * limit, tt); else setTarget(tv, t * limit); sendNow(); };
-  const up = () => { if (isV) setTarget(0, tt); else setTarget(tv, 0); sendNow(); };
-  b.addEventListener('pointerdown', down);
-  b.addEventListener('pointerup', up);
-  b.addEventListener('pointerleave', up);
-  b.addEventListener('pointercancel', up);
-});
-$('stopBtn').addEventListener('click', () => { setTarget(0, 0); sendNow(); });
-$('estop').addEventListener('click', async () => { setTarget(0, 0); await write('S\n'); say('已发送急停 S'); });
-
-/* 页面切后台/失焦 = 立即停车，防失控 */
-document.addEventListener('visibilitychange', () => { if (document.hidden){ setTarget(0, 0); write('S\n'); } });
-window.addEventListener('blur', () => { setTarget(0, 0); sendNow(); });
-
-if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' && location.protocol !== 'file:'){
-  warn.style.display = 'block';
-  warn.textContent = '当前不是安全上下文（' + location.protocol + '//' + location.host + '），Web Bluetooth 会被浏览器禁用。请改用 https 托管或 localhost 打开。';
+$('clear').onclick=clearGraph;
+$('pause').onclick=()=>{frozen=frozen?null:data.slice();$('pause').textContent=frozen?'继续':'暂停'};
+function plot(t,a,b){
+ data.push({t,a,b});while(data.length>1200 || data[0].t<t-31000)data.shift();
 }
-showTarget();
-</script>
-</body>
-</html>
+function labels(){
+ return [['目标','实际','误差','°'],['目标','实际','误差',' r/s'],['目标','实际','误差',' r/s'],['左轮','右轮','左−右','%'],['加计','融合','差值','°']][+$('loop').value];
+}
+function draw(){
+ const c=$('chart'),w=c.clientWidth,h=c.clientHeight,d=window.devicePixelRatio||1;
+ if(!w)return;
+ c.width=Math.round(w*d);c.height=Math.round(h*d);
+ const g=c.getContext('2d');g.scale(d,d);
+ const list=frozen||data,end=list.at(-1),ms=+$('span').value*1000;
+ const last=end?end.t:0,pts=list.filter(p=>p.t>=last-ms);
+ const peak=pts.reduce((v,p)=>Math.max(v,Math.abs(p.a),Math.abs(p.b)),0);
+ const limit=+$('scale').value||[1,2,5,10,15,30,60,90,180,360,1000].find(n=>n>=peak*1.05)||1200;
+ const W=w-49,H=h-34,X=t=>36+W*(1+(t-last)/ms),Y=v=>10+H*(1-v/limit)/2;
+ g.font='11px system-ui';g.fillStyle='#62788c';g.strokeStyle='#e0e8ef';g.beginPath();
+ for(let j=0;j<=4;j++){
+ const x=36+j*W/4,y=10+j*H/4;
+ g.moveTo(x,10);g.lineTo(x,H+10);g.moveTo(36,y);g.lineTo(W+36,y);
+ g.textAlign='right';g.fillText(limit*(1-j/2),31,y+4);
+ g.textAlign='center';g.fillText((j-4)*ms/4000+'s',x,h-5);
+ }
+ g.stroke();g.beginPath();g.rect(36,9,W,H+2);g.clip();
+ for(const [key,color] of [['a','#cc3548'],['b','#008662']]){
+ g.beginPath();g.strokeStyle=color;g.lineWidth=1.9;let prev;
+ for(const p of pts){if(!prev||p.t-prev.t>300)g.moveTo(X(p.t),Y(p[key]));else g.lineTo(X(p.t),Y(p[key]));prev=p}
+ g.stroke()}
+ const l=labels();
+ ['ref','actual','err'].forEach((k,i)=>{$(k).textContent=l[i]+' '+(end?[end.a,end.b,end.a-end.b][i].toFixed(2)+l[3]:'—')});
+ $('signal').textContent=frozen?'已暂停显示 · 调参仍生效':!ch?'未连接':!sub?'通知未开启，请检查 BLE 特征':!end?'等待控制数据':performance.now()-last>700?'数据已停 · 保留末帧':peak>limit?'超出量程':pts.filter(p=>last-p.t<1000).length+' 帧/秒 · 接收时间';
+}
+setInterval(draw,80);draw();
+let compact=false;
+function rx(e){
+ buffer+=new TextDecoder().decode(e.target.value);
+ const parts=buffer.split('\n');buffer=parts.pop().slice(-40);
+ for(const line of parts){
+ const diag=line.match(/^B,(\d+),(\d+),(\d+),(\d+)$/);
+ if(diag){
+   compact=true;
+   $('linkstat').textContent='单包模式 · 间隔 '+diag[1]+' ms · 最大 '+diag[2]+' ms · 超时 '+diag[3]+' 次 · 串口异常 '+diag[4]+' 次';
+   $('linkstat').style.color=(+diag[3]||+diag[4])?'#b12c39':'#027663';
+   continue;
+ }
+ const p=line.trim().match(/^\[plot,(-?\d+\.\d+),(-?\d+\.\d+)\]$/);
+ if(p&&capture===+$('loop').value){plot(performance.now(),Number(p[1]),Number(p[2]));continue}
+ const status=line.match(/^U4,([012]),([012]),([0-4]),(\d+),(\d+)$/);
+ if(status){
+  activeMode=+status[1];run=+status[2];capture=+status[3];$('mode').value=status[1];
+  $('status').textContent=['待机','平衡中','标定中'][run]+' · '+['直立','速度','三环'][activeMode]+' · E1 '+status[4]/10+' / E2 '+status[5]/10;
+  for(let i=1;i<=2;i++){let el=$('e'+i);if(document.activeElement!==el)el.value=status[3+i]/10}
+  if(!verified){verified=true;controls(true);$('loop').onchange();$('query').click()}
+  if(run!==1 && axes.some(Boolean))center();lock();continue;
+ }
+ const a=line.match(/^G([0-4]),(-?\d+),(-?\d+),(-?\d+)$/);if(!a)continue;
+ const idx=+a[1],v=a.slice(2,idx===4?4:5).map(x=>+x/1000);
+ readback[idx]=titles[idx]+'　'+v.map((x,i)=>(idx<3?'PID'[i]:['Trim','V','T','角','差'][idx*3+i-9])+' '+x.toFixed(digits[idx*3+i])).join('　');
+ $('read').textContent=readback.join('\n');
+ v.forEach((x,i)=>{const j=idx*3+i;if(!queue.has(j)&&document.activeElement!==$('n'+j)&&document.activeElement!==$('r'+j))set(j,x)});
+ }}
+const readback=[], axes=[0,0],idsHeld=[null,null];
+let due=0,dirty=false;
+function axis(i,v){
+ axes[i]=v;dirty=true;
+ const key=i?'h':'v';
+ $(key+'l').textContent=(i?'转向 ':'速度 ')+v+'%';
+ $(key).querySelector('i').style.transform=i?'translateX('+v+'%)':'translateY('+(-v)+'%)';
+}
+function center(){idsHeld.fill(null);axis(0,0);axis(1,0)}
+for(const [i,id] of ['v','h'].entries()){
+ const pad=$(id);
+ function move(e){
+  if(idsHeld[i]!==e.pointerId)return;
+  const r=pad.getBoundingClientRect(),x=i?(e.clientX-r.left)/r.width:(r.bottom-e.clientY)/r.height;
+  const v=Math.round(Math.max(-100,Math.min(100,(x-.5)*280)));
+  axis(i,Math.abs(v)<6?0:v);
+ }
+ pad.onpointerdown=e=>{if(!verified||run!==1||activeMode<i+1||idsHeld[i]!==null)return;pad.setPointerCapture(e.pointerId);idsHeld[i]=e.pointerId;move(e)};
+ pad.onpointermove=move;
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(idsHeld[i]===e.pointerId){idsHeld[i]=null;axis(i,0);due=0;pump()}};
+}
+$('zero').onclick=center;window.addEventListener('blur',center);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)center()});
+$('loop').onchange=()=>{
+ clearGraph();queue.set('scope','[scope,'+$('loop').value+']');
+ for(const opt of $('scale').options)if(+opt.value)opt.textContent='±'+opt.value+labels()[3];
+ $('chart').setAttribute('aria-label',$('loop').selectedOptions[0].textContent);
+};
+function standbyPacket(s){if(verified&&run===0){center();queue.set('setup',s)}}
+$('mode').onchange=()=>standbyPacket('[mode,'+$('mode').value+']');
+$('bench').onclick=()=>standbyPacket('[preset,0]');
+$('tut').onclick=()=>standbyPacket('[preset,1]');
+$('apply').onclick=()=>{
+ if(run!==0||!verified)return;
+ for(const id of ['e1','e2'])if(!$(id).value||!$(id).checkValidity())return say('请输入有效计数');
+ for(const i of [1,2])queue.set('e'+i,'[cpr,'+i+','+(+$('e'+i).value).toFixed(1)+']');
+};
+function off(){compact=false;due=0;$('linkstat').textContent="等待板端通信统计";verified=false;run=-1;$('status').textContent='等待 U4 固件回读';center();readback.length=0;sub=false;ch=null;queue.clear();controls(false);lock();$('connect').textContent='连接蓝牙';say('未连接')}
+$('connect').onclick=async()=>{
+ if(ch){center();device.gatt.disconnect();off();return}
+ if(!navigator.bluetooth)return say('请使用 HTTPS 或 localhost 及支持 Web Bluetooth 的浏览器');
+ $('connect').disabled=true;
+ try{
+ const ids=[0xffe0,0xff10,0xfff0,0xae00,'6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+ device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:ids});
+ device.addEventListener('gattserverdisconnected',off);
+ const server=await device.gatt.connect();
+ for(const id of ids){
+ let cs;try{cs=await (await server.getPrimaryService(id)).getCharacteristics()}catch{continue}
+ ch=cs.find(c=>c.properties.write||c.properties.writeWithoutResponse);if(!ch)continue;
+ const notify=cs.find(c=>c.properties.notify||c.properties.indicate);
+ if(notify)try{notify.addEventListener('characteristicvaluechanged',rx);await notify.startNotifications();sub=true}catch{}
+ break}
+ if(!ch)throw Error('未找到可写串口');
+ if(!sub){device.gatt.disconnect();throw Error('未开启 BLE 通知，请检查串口回传')}
+ clearGraph();say(device.name||'已连接');$('connect').textContent='断开';buffer='';$('read').textContent='等待回读，请核对 OLED';queue.set('q','[?]');
+ }catch(e){off();say(e.message)}finally{$('connect').disabled=false}
+};
+$('query').onclick=()=>{queue.set('q','[?]')};
+$('reset').onclick=$('bench').onclick;
+$('brk').onclick=$('stop').onclick=()=>{center();queue.clear();queue.set('stop','[STOP]');pump()};
+function joyFrame(){
+ const fmt=x=>String(x+100).padStart(3,'0');
+ return compact?'[J,'+fmt(axes[0])+','+fmt(axes[1])+']':'[joystick,0,'+axes[0]+','+axes[1]+',0]';
+}
+let repeats=0,nextConfig=0;
+async function pump(){
+ if(!ch||busy)return;
+ let s;
+ const now=performance.now();
+ if(queue.has('stop')){s='[STOP]';queue.delete('stop')}
+ else if(verified && ((dirty&&!axes.some(Boolean)) || (now>=due && (dirty||axes.some(Boolean)||repeats)))){
+   s=joyFrame();
+   if(axes.some(Boolean)) repeats=0;
+   else if(dirty) repeats=2;
+   else repeats--;
+   dirty=false;due=now+(compact?50:100);
+ }else if(queue.size && now>=nextConfig){const k=queue.keys().next().value;s=queue.get(k);queue.delete(k);nextConfig=now+90}
+ else return;
+ busy=true;
+ const c=ch;
+ try{for(let j=0;j<s.length;j+=20){
+ if(ch!==c)return;const b=new TextEncoder().encode(s.slice(j,j+20));
+ if(c.properties.writeWithoutResponse)await c.writeValueWithoutResponse(b);else await c.writeValue(b)}
+ $('last').textContent=s;
+ }catch(e){center();say('写入失败，请核对 OLED')}finally{busy=false}
+}
+setInterval(pump,10);
+setInterval(()=>{if(ch&&!verified)queue.set('q','[?]')},1500)
+</script></html>
